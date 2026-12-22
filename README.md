@@ -1,30 +1,128 @@
 # Event Management Platform
 
-A full-stack event discovery, ticketing, and management platform built with a **Django / Django REST Framework** backend, **React / Vite** frontend, **Celery + Redis** background processing, QR code ticket generation, email notifications, and role-based dashboards for attendees, organizers, and admins.
+A full-stack platform for discovering events, booking tickets and managing events, built with Django REST Framework and React.
 
-## Key Features
-- **Role-Based Authentication:** Sign up and sign in as an **Attendee** or **Organizer**, plus **Admin** oversight.
-- **Event Discovery & Map Search:** Browse and filter events by category, date, or city/location, including radius-based discovery (*Happening Near You* with Leaflet/OpenStreetMap).
-- **Organizer Control Center:** Create, update, and manage events (including map venue selection), track seat capacity, and view per-event revenue, attendance, and review analytics.
-- **Booking, Cancellation & Refunds:** Book tickets with QR code pass generation, view booking history, submit ratings/reviews, and receive automated confirmation, cancellation, and refund emails.
-- **Admin Terminal:** Monitor users, live events, bookings, revenue/GMV, and user/organizer audit trails.
+## Features
+
+- **Roles:** attendee, organizer and admin accounts, with JWT authentication.
+- **Discovery:** browse events and find nearby ones on a Leaflet map.
+- **Organizer dashboard:** manage events and ticket types, and view analytics.
+- **Booking:** book tickets, get a QR code pass, cancel bookings and rate events.
+- **Email:** booking, cancellation and refund confirmations.
+- **Admin:** admin dashboard, Django admin and an analytics page.
+- **Payments:** mock flow for development. No real money is charged.
 
 ## Tech Stack
-- **Frontend:** React, Vite, HTML, CSS, JavaScript
-- **Backend:** Python, Django, Django REST Framework
-- **Async / Queue:** Celery, Redis
-- **Database:** SQLite (local development), PostgreSQL (production)
-- **Payments & Deployment:** Stripe package (mock payment/refund flow documented in report), Gunicorn, Docker, Render (`render.yaml`)
 
-## Repository Structure
-- `event-platform/backend/` — Django project (`config/`, `events/`, `bookings/`, management and audit scripts)
-- `event-platform/RUN_GUIDE.md` — Local setup and execution guide
-- `requirements.txt` — Python dependencies
-- `render.yaml` — Render Blueprint deployment configuration
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, React Router, Leaflet, Framer Motion |
+| Backend | Python, Django 5, Django REST Framework, Simple JWT |
+| Database | SQLite (local), PostgreSQL (via `DATABASE_URL`) |
+| API docs | drf-spectacular (Swagger UI) |
+| Deployment | Gunicorn, WhiteNoise, Render, Docker Compose |
+
+## Project Structure
+
+```
+.
+├── event-platform/
+│   ├── backend/
+│   │   ├── config/      # Settings and root URLs
+│   │   ├── users/       # Registration, login, profiles, roles
+│   │   ├── events/      # Events, categories, ticket types, ratings, analytics
+│   │   ├── bookings/    # Bookings, QR codes, emails
+│   │   └── payments/    # Payment endpoints
+│   ├── frontend/        # React app
+│   ├── docker-compose.yml
+│   └── RUN_GUIDE.md
+└── render.yaml
+```
 
 ## Getting Started
-1. Clone the repository and review `event-platform/RUN_GUIDE.md` for backend and frontend setup, migrations, and server commands.
-2. Run Redis (if using Celery workers locally) and configure environment variables (`SECRET_KEY`, email settings, broker URL, and any payment keys) outside version control—never commit `.env` files.
 
-## Notes
-- Keep generated test ticket images under `media/qrcodes/` and stray root artifacts (such as an unused `package-lock.json`) out of future commits where possible.
+### Prerequisites
+
+- Python 3.10 or newer
+- Node.js 20.19+ or 22.12+
+
+### 1. Backend
+
+```bash
+cd event-platform/backend
+python -m venv venv
+source venv/bin/activate        # Windows: .\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+The API runs at `http://localhost:8000`. 
+
+To use the admin dashboard, also give your superuser the admin role (replace `yourname`):
+
+```bash
+python manage.py shell -c "from users.models import User; User.objects.filter(username='yourname').update(role='admin')"
+```
+
+Run this from the backend folder, in another terminal with the virtual environment active.
+
+### 2. Frontend
+
+In a second terminal:
+
+```bash
+cd event-platform/frontend
+npm install
+npm run dev
+```
+
+The app runs at `http://localhost:5173`.
+
+### 3. Sample data (optional)
+
+```bash
+cd event-platform/backend
+python seed_v5_variations.py
+```
+
+## Environment Variables
+
+Create `event-platform/backend/.env`. Never commit this file.
+
+```ini
+SECRET_KEY=replace-with-a-long-random-string
+DEBUG=True
+
+# Optional: real email. Without these, emails print to the console.
+# EMAIL_HOST_USER=you@example.com
+# EMAIL_HOST_PASSWORD=your-app-password
+# DEFAULT_FROM_EMAIL=you@example.com
+```
+
+For production, also set `DEBUG=False`, `DATABASE_URL` and `CORS_ALLOWED_ORIGINS`.
+
+## API Overview
+
+Interactive documentation is at `http://localhost:8000/api/docs/`.
+
+| Endpoint | Purpose |
+|---|---|
+| `/api/users/register/`, `/api/users/login/` | Sign up and get tokens |
+| `/api/users/profile/` | Current user |
+| `/api/events/`, `/api/categories/`, `/api/ticket-types/` | Event data |
+| `/api/ratings/` | Ratings and reviews |
+| `/api/bookings/`, `/api/bookings/{id}/cancel/` | Book and cancel |
+| `/api/payments/` | Payment endpoints |
+| `/api/analytics/` | Analytics |
+
+## Deployment
+
+`render.yaml` defines a PostgreSQL database, the Django backend and the static frontend for Render.
+
+## Known Limitations
+
+- Payments are mocked. The real Razorpay client is commented out.
+- Some frontend requests are hardcoded to `http://localhost:8000`, so a deployed frontend needs these changed to use `VITE_API_URL`.
+- Celery and Redis are configured, but no background tasks are defined yet.
